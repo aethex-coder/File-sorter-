@@ -1,0 +1,1002 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>FileSortr — Organize Without Stress</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0d0f14;
+      --surface: #13161e;
+      --surface2: #1a1e28;
+      --border: #262c3a;
+      --accent: #e8ff3c;
+      --accent2: #3cffe8;
+      --accent3: #ff6b6b;
+      --text: #e8eaf0;
+      --muted: #7a8099;
+      --radius: 6px;
+    }
+
+    html { font-size: 16px; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Syne', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* GRID BACKGROUND */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(232,255,60,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(232,255,60,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ============ HEADER ============ */
+    header {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 1.2rem 2.5rem;
+      border-bottom: 1px solid var(--border);
+      background: rgba(13,15,20,0.92);
+      backdrop-filter: blur(10px);
+    }
+
+    .logo {
+      font-size: 1.5rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+    }
+    .logo span { color: var(--accent); }
+
+    .header-badge {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.65rem;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 0.3rem 0.7rem;
+      border-radius: 20px;
+      letter-spacing: 0.1em;
+    }
+
+    /* ============ HERO ============ */
+    .hero {
+      position: relative;
+      z-index: 1;
+      text-align: center;
+      padding: 4rem 2rem 2.5rem;
+    }
+    .hero h1 {
+      font-size: clamp(2.2rem, 5vw, 4rem);
+      font-weight: 800;
+      line-height: 1.05;
+      letter-spacing: -0.04em;
+    }
+    .hero h1 em {
+      font-style: normal;
+      color: var(--accent);
+    }
+    .hero p {
+      color: var(--muted);
+      max-width: 480px;
+      margin: 1rem auto 0;
+      font-size: 1rem;
+      line-height: 1.6;
+      font-weight: 400;
+    }
+
+    /* ============ MAIN LAYOUT ============ */
+    .workspace {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: 1fr 320px;
+      gap: 1.5rem;
+      padding: 1.5rem 2.5rem 3rem;
+      max-width: 1300px;
+      margin: 0 auto;
+    }
+
+    @media (max-width: 900px) {
+      .workspace { grid-template-columns: 1fr; padding: 1rem; }
+      header { padding: 1rem; }
+    }
+
+    /* ============ DROP ZONE ============ */
+    .drop-panel {
+      background: var(--surface);
+      border: 1.5px dashed var(--border);
+      border-radius: 12px;
+      padding: 2rem;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .drop-panel.dragover {
+      border-color: var(--accent);
+      background: rgba(232,255,60,0.04);
+    }
+
+    .drop-zone {
+      border: 2px dashed var(--border);
+      border-radius: 10px;
+      padding: 3.5rem 2rem;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      position: relative;
+    }
+    .drop-zone:hover, .drop-zone.dragover {
+      border-color: var(--accent);
+      background: rgba(232,255,60,0.03);
+    }
+    .drop-icon {
+      font-size: 3rem;
+      margin-bottom: 1rem;
+      display: block;
+      animation: float 3s ease-in-out infinite;
+    }
+    @keyframes float {
+      0%,100% { transform: translateY(0); }
+      50% { transform: translateY(-6px); }
+    }
+    .drop-zone h2 {
+      font-size: 1.2rem;
+      font-weight: 600;
+      margin-bottom: 0.4rem;
+    }
+    .drop-zone p {
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+    .drop-zone input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* ============ TOOLBAR ============ */
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin: 1.5rem 0 1rem;
+      flex-wrap: wrap;
+    }
+    .toolbar-label {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.7rem;
+      color: var(--muted);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin-right: 0.25rem;
+    }
+    .filter-btn {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 0.35rem 0.85rem;
+      border-radius: 20px;
+      font-size: 0.8rem;
+      font-family: 'Syne', sans-serif;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .filter-btn:hover, .filter-btn.active {
+      background: var(--accent);
+      color: #0d0f14;
+      border-color: var(--accent);
+      font-weight: 700;
+    }
+    .search-wrap {
+      margin-left: auto;
+      position: relative;
+    }
+    .search-wrap input {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.4rem 0.9rem 0.4rem 2.2rem;
+      border-radius: 20px;
+      font-size: 0.82rem;
+      font-family: 'Space Mono', monospace;
+      outline: none;
+      transition: border-color 0.2s;
+      width: 180px;
+    }
+    .search-wrap input:focus { border-color: var(--accent); }
+    .search-icon {
+      position: absolute;
+      left: 0.7rem;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--muted);
+      font-size: 0.85rem;
+      pointer-events: none;
+    }
+
+    /* ============ FILE GRID ============ */
+    .file-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+      gap: 0.75rem;
+      min-height: 200px;
+    }
+
+    .file-card {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem 0.75rem 0.85rem;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      position: relative;
+      animation: popIn 0.25s ease forwards;
+    }
+    @keyframes popIn {
+      from { opacity:0; transform: scale(0.85); }
+      to { opacity:1; transform: scale(1); }
+    }
+    .file-card:hover {
+      border-color: var(--accent);
+      background: rgba(232,255,60,0.05);
+      transform: translateY(-2px);
+    }
+    .file-card.selected {
+      border-color: var(--accent);
+      background: rgba(232,255,60,0.08);
+    }
+    .file-card .remove-btn {
+      position: absolute;
+      top: 5px; right: 5px;
+      background: none;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 0.75rem;
+      opacity: 0;
+      transition: opacity 0.15s;
+      line-height: 1;
+    }
+    .file-card:hover .remove-btn { opacity: 1; }
+    .file-card .remove-btn:hover { color: var(--accent3); }
+
+    .file-icon { font-size: 2.2rem; display: block; margin-bottom: 0.5rem; }
+    .file-name {
+      font-size: 0.7rem;
+      font-family: 'Space Mono', monospace;
+      color: var(--text);
+      word-break: break-all;
+      line-height: 1.3;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .file-size {
+      font-size: 0.62rem;
+      color: var(--muted);
+      margin-top: 0.3rem;
+      font-family: 'Space Mono', monospace;
+    }
+    .file-badge {
+      display: inline-block;
+      margin-top: 0.4rem;
+      font-size: 0.58rem;
+      font-family: 'Space Mono', monospace;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 0.15rem 0.45rem;
+      border-radius: 4px;
+    }
+
+    .empty-state {
+      grid-column: 1/-1;
+      text-align: center;
+      padding: 3rem 1rem;
+      color: var(--muted);
+    }
+    .empty-state .big { font-size: 3rem; margin-bottom: 0.75rem; }
+    .empty-state p { font-size: 0.88rem; }
+
+    /* ============ SIDEBAR ============ */
+    .sidebar { display: flex; flex-direction: column; gap: 1.2rem; }
+
+    .side-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.25rem 1.4rem;
+    }
+    .side-card h3 {
+      font-size: 0.78rem;
+      font-family: 'Space Mono', monospace;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--muted);
+      margin-bottom: 1rem;
+    }
+
+    /* STATS */
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.55rem 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.85rem;
+    }
+    .stat-row:last-child { border-bottom: none; }
+    .stat-label { display: flex; align-items: center; gap: 0.5rem; color: var(--muted); }
+    .stat-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .stat-count {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.8rem;
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    /* CATEGORY BARS */
+    .cat-bar-wrap { margin-bottom: 0.85rem; }
+    .cat-bar-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      margin-bottom: 0.3rem;
+      color: var(--muted);
+    }
+    .cat-bar-head span:last-child {
+      font-family: 'Space Mono', monospace;
+      color: var(--text);
+    }
+    .cat-bar-track {
+      height: 5px;
+      background: var(--border);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .cat-bar-fill {
+      height: 100%;
+      border-radius: 4px;
+      transition: width 0.5s ease;
+    }
+
+    /* ACTIONS */
+    .action-btn {
+      width: 100%;
+      padding: 0.7rem 1rem;
+      border-radius: var(--radius);
+      border: none;
+      font-family: 'Syne', sans-serif;
+      font-weight: 700;
+      font-size: 0.88rem;
+      cursor: pointer;
+      transition: all 0.18s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      margin-bottom: 0.6rem;
+    }
+    .action-btn:last-child { margin-bottom: 0; }
+    .btn-primary {
+      background: var(--accent);
+      color: #0d0f14;
+    }
+    .btn-primary:hover { background: #f5ff6e; transform: translateY(-1px); }
+    .btn-secondary {
+      background: var(--surface2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+    .btn-danger {
+      background: transparent;
+      color: var(--accent3);
+      border: 1px solid rgba(255,107,107,0.3);
+    }
+    .btn-danger:hover { background: rgba(255,107,107,0.08); border-color: var(--accent3); }
+
+    /* SORT OPTIONS */
+    .sort-options { display: flex; flex-direction: column; gap: 0.5rem; }
+    .sort-opt {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      padding: 0.5rem 0.6rem;
+      border-radius: var(--radius);
+      cursor: pointer;
+      font-size: 0.83rem;
+      transition: background 0.15s;
+      color: var(--muted);
+      border: 1px solid transparent;
+    }
+    .sort-opt:hover { background: var(--surface2); color: var(--text); }
+    .sort-opt.active {
+      background: rgba(232,255,60,0.07);
+      border-color: rgba(232,255,60,0.25);
+      color: var(--accent);
+    }
+    .sort-opt-icon { font-size: 1rem; }
+
+    /* TOAST */
+    .toast {
+      position: fixed;
+      bottom: 2rem;
+      right: 2rem;
+      background: var(--surface2);
+      border: 1px solid var(--accent);
+      color: var(--text);
+      padding: 0.75rem 1.2rem;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-family: 'Space Mono', monospace;
+      z-index: 999;
+      opacity: 0;
+      transform: translateY(12px);
+      transition: all 0.3s ease;
+      pointer-events: none;
+      max-width: 300px;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    /* SELECTED ACTIONS BAR */
+    .sel-bar {
+      display: none;
+      align-items: center;
+      gap: 1rem;
+      background: rgba(232,255,60,0.08);
+      border: 1px solid rgba(232,255,60,0.3);
+      border-radius: 8px;
+      padding: 0.6rem 1rem;
+      margin-top: 0.75rem;
+      font-size: 0.82rem;
+    }
+    .sel-bar.visible { display: flex; }
+    .sel-bar-text { color: var(--accent); font-weight: 700; }
+    .sel-bar-actions { margin-left: auto; display: flex; gap: 0.5rem; }
+    .sel-act-btn {
+      background: none;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.3rem 0.7rem;
+      border-radius: 5px;
+      font-size: 0.75rem;
+      font-family: 'Syne', sans-serif;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .sel-act-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .sel-act-btn.del:hover { border-color: var(--accent3); color: var(--accent3); }
+
+    /* SECTION HEADER */
+    .section-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-bottom: 0.6rem;
+    }
+    .section-title {
+      font-size: 1rem;
+      font-weight: 600;
+    }
+    .file-count-badge {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.7rem;
+      color: var(--muted);
+    }
+
+    /* CATEGORY VIEW */
+    .category-section { margin-bottom: 1.8rem; }
+    .category-section h3 {
+      font-size: 0.75rem;
+      font-family: 'Space Mono', monospace;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--muted);
+      margin-bottom: 0.7rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .category-section h3::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    /* SCROLLBAR */
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 10px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">File<span>Sortr</span></div>
+  <div class="header-badge">v1.0 — LOCAL ONLY</div>
+</header>
+
+<div class="hero">
+  <h1>Sort files <em>effortlessly.</em></h1>
+  <p>Drop your files, auto-organize by type, search, filter, and export a clean sorted structure — no stress, no clutter.</p>
+</div>
+
+<div class="workspace">
+  <!-- LEFT: Main Panel -->
+  <div>
+    <!-- Drop Zone -->
+    <div class="drop-panel" id="dropPanel">
+      <div class="drop-zone" id="dropZone">
+        <input type="file" id="fileInput" multiple />
+        <span class="drop-icon">📂</span>
+        <h2>Drop files here</h2>
+        <p>or click to browse — any file type welcome</p>
+      </div>
+    </div>
+
+    <!-- Toolbar -->
+    <div class="toolbar">
+      <span class="toolbar-label">Filter:</span>
+      <button class="filter-btn active" data-cat="all">All</button>
+      <button class="filter-btn" data-cat="image">🖼 Images</button>
+      <button class="filter-btn" data-cat="document">📄 Docs</button>
+      <button class="filter-btn" data-cat="video">🎬 Videos</button>
+      <button class="filter-btn" data-cat="audio">🎵 Audio</button>
+      <button class="filter-btn" data-cat="archive">🗜 Archives</button>
+      <button class="filter-btn" data-cat="code">💻 Code</button>
+      <button class="filter-btn" data-cat="other">📦 Other</button>
+      <div class="search-wrap">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="searchInput" placeholder="Search files..." />
+      </div>
+    </div>
+
+    <!-- Selected Bar -->
+    <div class="sel-bar" id="selBar">
+      <span class="sel-bar-text" id="selCount">0 selected</span>
+      <div class="sel-bar-actions">
+        <button class="sel-act-btn" onclick="selectAll()">Select All</button>
+        <button class="sel-act-btn" onclick="clearSelection()">Deselect</button>
+        <button class="sel-act-btn del" onclick="deleteSelected()">🗑 Delete</button>
+      </div>
+    </div>
+
+    <!-- File Grid / Category View -->
+    <div id="mainView" style="margin-top:1rem;">
+      <div id="fileGrid" class="file-grid">
+        <div class="empty-state">
+          <div class="big">🗂️</div>
+          <p>No files yet. Drop some above to get started.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT: Sidebar -->
+  <div class="sidebar">
+
+    <!-- Summary Stats -->
+    <div class="side-card">
+      <h3>Summary</h3>
+      <div id="statsList">
+        <div class="stat-row">
+          <span class="stat-label"><span class="stat-dot" style="background:var(--muted)"></span>Total Files</span>
+          <span class="stat-count" id="totalCount">0</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Category Breakdown -->
+    <div class="side-card">
+      <h3>Breakdown</h3>
+      <div id="breakdownBars"></div>
+    </div>
+
+    <!-- Sort Controls -->
+    <div class="side-card">
+      <h3>Sort By</h3>
+      <div class="sort-options">
+        <div class="sort-opt active" data-sort="name">
+          <span class="sort-opt-icon">🔤</span> Name (A–Z)
+        </div>
+        <div class="sort-opt" data-sort="name-desc">
+          <span class="sort-opt-icon">🔡</span> Name (Z–A)
+        </div>
+        <div class="sort-opt" data-sort="size">
+          <span class="sort-opt-icon">📏</span> Size (Small first)
+        </div>
+        <div class="sort-opt" data-sort="size-desc">
+          <span class="sort-opt-icon">📐</span> Size (Large first)
+        </div>
+        <div class="sort-opt" data-sort="type">
+          <span class="sort-opt-icon">🗂️</span> Type / Category
+        </div>
+        <div class="sort-opt" data-sort="ext">
+          <span class="sort-opt-icon">🔖</span> Extension
+        </div>
+      </div>
+    </div>
+
+    <!-- Actions -->
+    <div class="side-card">
+      <h3>Actions</h3>
+      <button class="action-btn btn-primary" onclick="exportList()">⬇ Export File List (.txt)</button>
+      <button class="action-btn btn-secondary" onclick="toggleGroupView()">🗂 Toggle Group View</button>
+      <button class="action-btn btn-danger" onclick="clearAll()">🗑 Clear All Files</button>
+    </div>
+
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+  // ===================== DATA =====================
+  let files = [];
+  let currentFilter = 'all';
+  let currentSort = 'name';
+  let searchQuery = '';
+  let selectedFiles = new Set();
+  let groupView = false;
+
+  // ===================== FILE TYPE DETECTION =====================
+  const categories = {
+    image:    { exts: ['jpg','jpeg','png','gif','bmp','svg','webp','ico','tiff','heic'], icon: '🖼️', color: '#3cffe8', label: 'Images' },
+    video:    { exts: ['mp4','mov','avi','mkv','webm','flv','wmv','m4v'], icon: '🎬', color: '#ff9f43', label: 'Videos' },
+    audio:    { exts: ['mp3','wav','flac','aac','ogg','m4a','wma','opus'], icon: '🎵', color: '#a29bfe', label: 'Audio' },
+    document: { exts: ['pdf','doc','docx','xls','xlsx','ppt','pptx','txt','odt','rtf','csv','md'], icon: '📄', color: '#74b9ff', label: 'Docs' },
+    archive:  { exts: ['zip','rar','7z','tar','gz','bz2','xz','iso'], icon: '🗜️', color: '#fd79a8', label: 'Archives' },
+    code:     { exts: ['js','ts','jsx','tsx','html','css','scss','py','java','c','cpp','cs','php','rb','go','rs','json','xml','yaml','yml','sh','sql'], icon: '💻', color: '#55efc4', label: 'Code' },
+    other:    { exts: [], icon: '📦', color: '#636e72', label: 'Other' }
+  };
+
+  function getCategory(filename) {
+    const ext = filename.split('.').pop().toLowerCase();
+    for (const [cat, info] of Object.entries(categories)) {
+      if (cat === 'other') continue;
+      if (info.exts.includes(ext)) return cat;
+    }
+    return 'other';
+  }
+
+  function getExt(filename) {
+    const parts = filename.split('.');
+    return parts.length > 1 ? parts.pop().toLowerCase() : '—';
+  }
+
+  function fmtSize(bytes) {
+    if (bytes === 0) return '0 B';
+    const k = 1024, sizes = ['B','KB','MB','GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k,i)).toFixed(1)) + ' ' + sizes[i];
+  }
+
+  // ===================== FILE INTAKE =====================
+  const fileInput = document.getElementById('fileInput');
+  const dropZone = document.getElementById('dropZone');
+  const dropPanel = document.getElementById('dropPanel');
+
+  fileInput.addEventListener('change', e => addFiles(e.target.files));
+
+  dropPanel.addEventListener('dragover', e => { e.preventDefault(); dropPanel.classList.add('dragover'); dropZone.classList.add('dragover'); });
+  dropPanel.addEventListener('dragleave', () => { dropPanel.classList.remove('dragover'); dropZone.classList.remove('dragover'); });
+  dropPanel.addEventListener('drop', e => {
+    e.preventDefault();
+    dropPanel.classList.remove('dragover');
+    dropZone.classList.remove('dragover');
+    addFiles(e.dataTransfer.files);
+  });
+
+  function addFiles(fileList) {
+    let added = 0;
+    for (const f of fileList) {
+      if (!files.find(x => x.name === f.name && x.size === f.size)) {
+        files.push({ id: Date.now() + Math.random(), name: f.name, size: f.size, category: getCategory(f.name), ext: getExt(f.name) });
+        added++;
+      }
+    }
+    if (added > 0) {
+      toast(`✓ ${added} file${added>1?'s':''} added`);
+      render();
+    } else {
+      toast('⚠ Files already in list');
+    }
+    fileInput.value = '';
+  }
+
+  // ===================== SORT =====================
+  function sortedFiles(arr) {
+    return [...arr].sort((a, b) => {
+      if (currentSort === 'name') return a.name.localeCompare(b.name);
+      if (currentSort === 'name-desc') return b.name.localeCompare(a.name);
+      if (currentSort === 'size') return a.size - b.size;
+      if (currentSort === 'size-desc') return b.size - a.size;
+      if (currentSort === 'type') return a.category.localeCompare(b.category) || a.name.localeCompare(b.name);
+      if (currentSort === 'ext') return a.ext.localeCompare(b.ext) || a.name.localeCompare(b.name);
+      return 0;
+    });
+  }
+
+  // ===================== FILTER =====================
+  function filteredFiles() {
+    return sortedFiles(files.filter(f => {
+      const catMatch = currentFilter === 'all' || f.category === currentFilter;
+      const searchMatch = !searchQuery || f.name.toLowerCase().includes(searchQuery.toLowerCase());
+      return catMatch && searchMatch;
+    }));
+  }
+
+  // ===================== RENDER =====================
+  function render() {
+    renderGrid();
+    renderStats();
+    renderBreakdown();
+    renderSelBar();
+  }
+
+  function renderGrid() {
+    const grid = document.getElementById('fileGrid');
+    const list = filteredFiles();
+
+    if (!list.length) {
+      grid.innerHTML = `<div class="empty-state"><div class="big">🔍</div><p>${files.length ? 'No files match your filters.' : 'No files yet. Drop some above.'}</p></div>`;
+      return;
+    }
+
+    if (groupView && currentFilter === 'all') {
+      renderGrouped(list);
+      return;
+    }
+
+    grid.innerHTML = '';
+    list.forEach(f => grid.appendChild(makeCard(f)));
+  }
+
+  function renderGrouped(list) {
+    const grid = document.getElementById('fileGrid');
+    grid.style.display = 'block';
+
+    const groups = {};
+    list.forEach(f => {
+      if (!groups[f.category]) groups[f.category] = [];
+      groups[f.category].push(f);
+    });
+
+    grid.innerHTML = '';
+    for (const [cat, catFiles] of Object.entries(groups)) {
+      const info = categories[cat];
+      const section = document.createElement('div');
+      section.className = 'category-section';
+      section.innerHTML = `<h3>${info.icon} ${info.label} <span style="font-size:0.7rem;color:var(--accent)">${catFiles.length}</span></h3>`;
+      const inner = document.createElement('div');
+      inner.className = 'file-grid';
+      inner.style.marginBottom = '0';
+      catFiles.forEach(f => inner.appendChild(makeCard(f)));
+      section.appendChild(inner);
+      grid.appendChild(section);
+    }
+  }
+
+  function makeCard(f) {
+    const info = categories[f.category];
+    const card = document.createElement('div');
+    card.className = 'file-card' + (selectedFiles.has(f.id) ? ' selected' : '');
+    card.dataset.id = f.id;
+
+    card.innerHTML = `
+      <button class="remove-btn" title="Remove" onclick="removeFile('${f.id}', event)">✕</button>
+      <span class="file-icon">${info.icon}</span>
+      <div class="file-name">${f.name}</div>
+      <div class="file-size">${fmtSize(f.size)}</div>
+      <span class="file-badge" style="background:${info.color}22;color:${info.color}">.${f.ext}</span>
+    `;
+
+    card.addEventListener('click', () => toggleSelect(f.id));
+    return card;
+  }
+
+  function renderStats() {
+    const total = files.length;
+    const totalSize = files.reduce((s,f) => s+f.size, 0);
+
+    const counts = {};
+    for (const cat of Object.keys(categories)) counts[cat] = files.filter(f => f.category === cat).length;
+
+    let html = `
+      <div class="stat-row">
+        <span class="stat-label"><span class="stat-dot" style="background:var(--accent)"></span>Total Files</span>
+        <span class="stat-count">${total}</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label"><span class="stat-dot" style="background:var(--accent2)"></span>Total Size</span>
+        <span class="stat-count" style="color:var(--accent2)">${fmtSize(totalSize)}</span>
+      </div>
+    `;
+    for (const [cat, info] of Object.entries(categories)) {
+      if (counts[cat] > 0) {
+        html += `<div class="stat-row">
+          <span class="stat-label"><span class="stat-dot" style="background:${info.color}"></span>${info.label}</span>
+          <span class="stat-count" style="color:${info.color}">${counts[cat]}</span>
+        </div>`;
+      }
+    }
+    document.getElementById('statsList').innerHTML = html;
+  }
+
+  function renderBreakdown() {
+    const total = files.length || 1;
+    const bars = document.getElementById('breakdownBars');
+    let html = '';
+    for (const [cat, info] of Object.entries(categories)) {
+      const count = files.filter(f => f.category === cat).length;
+      if (count === 0) continue;
+      const pct = Math.round((count / total) * 100);
+      html += `
+        <div class="cat-bar-wrap">
+          <div class="cat-bar-head">
+            <span>${info.icon} ${info.label}</span>
+            <span>${pct}%</span>
+          </div>
+          <div class="cat-bar-track">
+            <div class="cat-bar-fill" style="width:${pct}%;background:${info.color}"></div>
+          </div>
+        </div>
+      `;
+    }
+    bars.innerHTML = html || '<p style="color:var(--muted);font-size:0.8rem">No files yet</p>';
+  }
+
+  function renderSelBar() {
+    const bar = document.getElementById('selBar');
+    if (selectedFiles.size > 0) {
+      bar.classList.add('visible');
+      document.getElementById('selCount').textContent = `${selectedFiles.size} file${selectedFiles.size>1?'s':''} selected`;
+    } else {
+      bar.classList.remove('visible');
+    }
+  }
+
+  // ===================== SELECTION =====================
+  function toggleSelect(id) {
+    if (selectedFiles.has(id)) selectedFiles.delete(id);
+    else selectedFiles.add(id);
+    render();
+  }
+  function selectAll() {
+    filteredFiles().forEach(f => selectedFiles.add(f.id));
+    render();
+  }
+  function clearSelection() {
+    selectedFiles.clear();
+    render();
+  }
+  function deleteSelected() {
+    if (!selectedFiles.size) return;
+    const n = selectedFiles.size;
+    files = files.filter(f => !selectedFiles.has(f.id));
+    selectedFiles.clear();
+    toast(`🗑 ${n} file${n>1?'s':''} removed`);
+    render();
+  }
+
+  // ===================== REMOVE =====================
+  function removeFile(id, e) {
+    e.stopPropagation();
+    files = files.filter(f => String(f.id) !== String(id));
+    selectedFiles.delete(parseFloat(id));
+    render();
+    toast('File removed');
+  }
+
+  function clearAll() {
+    if (!files.length) return;
+    const n = files.length;
+    files = [];
+    selectedFiles.clear();
+    render();
+    toast(`🗑 Cleared ${n} file${n>1?'s':''}`);
+  }
+
+  // ===================== TOGGLE GROUP VIEW =====================
+  function toggleGroupView() {
+    groupView = !groupView;
+    const grid = document.getElementById('fileGrid');
+    if (!groupView) grid.style.display = 'grid';
+    toast(groupView ? '🗂 Grouped by category' : '◼ Grid view');
+    render();
+  }
+
+  // ===================== EXPORT =====================
+  function exportList() {
+    if (!files.length) { toast('⚠ No files to export'); return; }
+
+    const grouped = {};
+    for (const cat of Object.keys(categories)) grouped[cat] = [];
+    files.forEach(f => grouped[f.category].push(f));
+
+    let text = `FileSortr Export — ${new Date().toLocaleString()}\n`;
+    text += `Total: ${files.length} files\n\n`;
+
+    for (const [cat, catFiles] of Object.entries(grouped)) {
+      if (!catFiles.length) continue;
+      const info = categories[cat];
+      text += `═══ ${info.label.toUpperCase()} (${catFiles.length}) ═══\n`;
+      sortedFiles(catFiles).forEach(f => {
+        text += `  • ${f.name}  [${fmtSize(f.size)}]\n`;
+      });
+      text += '\n';
+    }
+
+    const blob = new Blob([text], { type: 'text/plain' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'filesortr-export.txt';
+    a.click();
+    toast('⬇ Exported!');
+  }
+
+  // ===================== FILTER BUTTONS =====================
+  document.querySelectorAll('.filter-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentFilter = btn.dataset.cat;
+      render();
+    });
+  });
+
+  // ===================== SORT OPTIONS =====================
+  document.querySelectorAll('.sort-opt').forEach(opt => {
+    opt.addEventListener('click', () => {
+      document.querySelectorAll('.sort-opt').forEach(o => o.classList.remove('active'));
+      opt.classList.add('active');
+      currentSort = opt.dataset.sort;
+      render();
+    });
+  });
+
+  // ===================== SEARCH =====================
+  document.getElementById('searchInput').addEventListener('input', e => {
+    searchQuery = e.target.value;
+    render();
+  });
+
+  // ===================== TOAST =====================
+  function toast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(el._t);
+    el._t = setTimeout(() => el.classList.remove('show'), 2400);
+  }
+
+  // Initial render
+  render();
+</script>
+</body>
+</html>
